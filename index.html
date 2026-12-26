@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grounded or not?</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f6f0;color:#182f2c;font:16px/1.5 system-ui}
+main{max-width:1020px;margin:auto;padding:5vh 5%}
+small,b{font: bold 12px monospace;letter-spacing:.09em;text-transform:uppercase}
+h1{font:normal clamp(40px,7vw,72px) Georgia;letter-spacing:-.045em;margin:12px 0}
+p{margin:0 0 22px}
+nav{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:24px}
+button{font:inherit;font-size:14px;padding:8px 14px;border-radius:24px;background:transparent;color:inherit;border:1px solid #b7c6bf;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#d9ebde;border-color:#327365}
+#run{background:#164e42;color:white;padding:12px 24px;font-weight:bold}
+section{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+label{font-size:14px;font-weight:600;display:block}
+textarea{display:block;width:100%;resize:vertical;font:16px/1.5 system-ui;padding:14px;color:inherit;background:#fff;border:1px solid #bbc7bf;border-radius:9px;margin:6px 0 14px}
+article{padding:16px 0;border-top:1px solid #cdd3ca}
+strong{display:block;margin:5px 0}
+b{color:#126048}
+.contradicted{color:#a53126}
+.unsupported,.review{color:#855305}
+div{color:#51615d;font-size:14px}
+@media(max-width:620px){section{grid-template-columns:1fr;gap:0}}
+</style>
+<main>
+<small>Policy checker &nbsp; / &nbsp; Runs offline</small>
+<h1>Grounded or not?</h1>
+<p>Compare a support reply with the policy, one claim at a time. Try an example or paste your own.</p>
+<nav aria-label="Examples"></nav>
+<section>
+<label>Reference policy<textarea id="policy" rows="5"></textarea></label>
+<label>Customer support reply<textarea id="answer" rows="5"></textarea></label>
+</section>
+<label>Required policy statements (optional, one per line)<textarea id="required" rows="2"></textarea></label>
+<button id="run">Check reply →</button>
+<div id="status" role="status"></div>
+<aside aria-live="polite"></aside>
+</main>
+<script src="examples.js"></script>
+<script src="checker.js"></script>
+<script>
+const select = selector => document.querySelector(selector);
+const output = select('aside');
+function append(parent, tag, text) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  parent.append(el);
+  return el;
+}
+function run() {
+  output.replaceChildren();
+  select('#status').textContent = '';
+  try {
+    const required = select('#required').value.split(/\n/).filter(s => s.trim());
+    const {results, missing} = check(select('#policy').value, select('#answer').value, required);
+    append(output, 'h2', 'Claim review (' + results.length + ')');
+    for (const row of results) {
+      const card = append(output, 'article', '');
+      append(card, 'b', row.verdict).className = row.verdict;
+      append(card, 'strong', row.claim);
+      append(card, 'div', [row.reason, ...row.evidence.map(s => '“' + s + '”')].join(' · '));
+    }
+    for (const fact of missing) {
+      const card = append(output, 'article', '');
+      append(card, 'b', 'Missing required fact').className = 'review';
+      append(card, 'strong', fact);
+    }
+  } catch (err) {
+    select('#status').textContent = err.message;
+  }
+}
+function highlight(active) {
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b === active));
+}
+for (const e of examples) {
+  const button = append(select('nav'), 'button', e.name);
+  button.onclick = () => {
+    highlight(button);
+    select('#policy').value = e.reference;
+    select('#answer').value = e.answer;
+    select('#required').value = (e.required || []).join('\n');
+    run();
+  };
+}
+document.oninput = () => {
+  highlight(null);
+  output.replaceChildren();
+  select('#status').textContent = '';
+};
+select('#run').onclick = run;
+document.querySelectorAll('nav button')[2].click();
+</script>
+</html>
